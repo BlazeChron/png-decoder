@@ -107,7 +107,7 @@ int main(int argc, char *argv[])
         }
         if (is_valid_test_image(ent->d_name)) {
             total_tests++;
-            sprintf(fullpath, "%s%s", filedir, ent->d_name);
+            snprintf(fullpath, sizeof(fullpath),"%s%.13s", filedir, ent->d_name);
             if (compare_with_stb_image(fullpath) == 0) {
                 tests_passed++;
                 printf("%3d/%3d: %s passed test\n", tests_passed, total_tests, ent->d_name);
