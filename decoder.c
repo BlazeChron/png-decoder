@@ -99,12 +99,12 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 free_chunks(chunks, valid_chunks);
                 return -1;
         }
-        if (bitd != 8 && bitd != 16)  {
-                DEBUG_PRINT("only bitdepth = 8 supported");
-                free_bitreader(br);
-                free_chunks(chunks, valid_chunks);
-                return -1;
-        }
+        //if (bitd != 8 && bitd != 16)  {
+        //        DEBUG_PRINT("only bitdepth = 8 supported");
+        //        free_bitreader(br);
+        //        free_chunks(chunks, valid_chunks);
+        //        return -1;
+        //}
         if (interlacem != 0)  {
                 DEBUG_PRINT("interlacing not supported");
                 free_bitreader(br);
@@ -137,7 +137,9 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 }
         }
 
-        int bytes_per_pixel = bitd == 8 ? 4 : 8;
+        // bits per color * num colors per pixel / 8 bits per byte
+        int num_colors = 4; // TODO make this change for grayscale rgb etc.
+        int bytes_per_pixel = bitd * num_colors / 8;
         int stride = width * bytes_per_pixel;
         char *decompressed_bytes = malloc(sizeof(char) * (width * bytes_per_pixel + 1) * height);
 
