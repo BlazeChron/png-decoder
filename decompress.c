@@ -1,5 +1,6 @@
 #include "decompress.h"
 #include "huffman_tree.h"
+#include "logger.h"
 
 int decode_trees(struct bitreader *br, struct huffman_tree **literal_tree,
                  struct huffman_tree **distance_tree);
@@ -15,25 +16,25 @@ int decompress(struct bitreader *br, char* decompressed_bytes)
         unsigned int CMF = read_byte(br);
         int CM = CMF & 15;      // Compression method
         if (CM != 8) {
-                printf("Invalid CM: %d\n", CM);
+                DEBUG_PRINT("Invalid CM: %d\n", CM);
                 return -1;
         }
         unsigned int CINFO = (CMF >> 4) & 15;   // Compression Info
         if (CINFO > 7) {
-                printf("Invalid CINFO: %d\n", CINFO);
+                DEBUG_PRINT("Invalid CINFO: %d\n", CINFO);
                 return -1;
         }
         unsigned int FLG = read_byte(br);
-        //printf("CMF: %d, FLG: %d, Result: %d\n", CMF, FLG, (CMF * 256 + FLG) % 31);
+        //DEBUG_PRINT("CMF: %d, FLG: %d, Result: %d\n", CMF, FLG, (CMF * 256 + FLG) % 31);
 
         if ((CMF * 256 + FLG) % 31 != 0) {
-                printf("Failed CMF FLG checksum\n");
+                DEBUG_PRINT("Failed CMF FLG checksum\n");
                 return -1;
         }
 
         unsigned int FDICT = (FLG >> 5) & 1;    // Should not be set for .png
         if (FDICT == 1) {
-                printf("Invalid FDICT %d\n", FDICT);
+                DEBUG_PRINT("Invalid FDICT %d\n", FDICT);
                 return -1;
         }
         inflate(br, decompressed_bytes);
@@ -54,16 +55,16 @@ int inflate(struct bitreader *br, char* decompressed_bytes)
                 BFINAL = read_bit(br);
                 unsigned int BTYPE = read_bits(br, 2);
                 if (BTYPE == 0) {
-                        printf("Using no compression inflation\n");
+                        DEBUG_PRINT("Using no compression inflation\n");
                         inflate_block_no_compression(br, &decompressed_bytes); 
                 } else if (BTYPE == 1) {
-                        printf("Using fixed inflation\n");
+                        DEBUG_PRINT("Using fixed inflation\n");
                         inflate_block_fixed(br, &decompressed_bytes);
                 } else if (BTYPE == 2) {
-                        printf("Using dynamic inflation\n");
+                        DEBUG_PRINT("Using dynamic inflation\n");
                         inflate_block_dynamic(br, &decompressed_bytes);
                 } else {
-                        printf("Invalid BTYPE for block\n");
+                        DEBUG_PRINT("Invalid BTYPE for block\n");
                         return -1;
                 }
         }

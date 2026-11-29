@@ -1,10 +1,11 @@
-#include <stdio.h>
+//#include <stdio.h>
 #include <stdlib.h>
 
 #include "bitreader.h"
 #include "decompress.h"
 
 #include "decoder.h"
+#include "logger.h"
 
 #define MAX_CHUNKS 1000 //idk how large
 
@@ -21,12 +22,13 @@ int paeth_predictor(int r, int c, unsigned char recon[], int width);
 int recon_a(int r, int c, unsigned char recon[], int width);
 int recon_b(int r, int c, unsigned char recon[], int width);
 int recon_c(int r, int c, unsigned char recon[], int width);
+void free_chunks(struct chunk *chunks, int valid_chunks);
 
 int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                     unsigned int* h)
 {
         if (*bytes != NULL) {
-                printf("bytes pointer is not NULL\n");
+                DEBUG_PRINT("bytes pointer is not NULL\n");
                 return -2;
         }
         struct bitreader *br = make_bitreader(filename); 
@@ -35,7 +37,8 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         unsigned char png_signature[] = "\x89PNG\r\n\x1a\n";
         for (int i = 0; i < 8; i++) {
                 if (png_signature[i] != read_byte(br)) {
-                        printf("Invalid PNG Signature\n");
+                        DEBUG_PRINT("Invalid PNG Signature\n");
+                        free_bitreader(br);
                         return -1;
                 }
         }
@@ -48,7 +51,6 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         // idk if there's a better way to do this
         unsigned int IEND = 'I' << 24 | 'E' << 16 | 'N' << 8 | 'D';
         while (1) {
-                //struct chunk *c = malloc(sizeof(struct chunk));
                 read_chunk(br, chunksptr);
                 print_chunk_type(chunksptr->chunk_type);
                 valid_chunks++;
@@ -57,7 +59,7 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 }
                 *chunksptr++;
         }
-        printf("chunk count found: %d\n", valid_chunks);
+        DEBUG_PRINT("chunk count found: %d\n", valid_chunks);
 
         // reading IHDR chunk
         int ihdr_index = 0;
@@ -80,33 +82,45 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         filterm = *(chunks[0].chunk_data + ihdr_index++);
         interlacem = *(chunks[0].chunk_data + ihdr_index++);
         if (compm != 0)  {
-                printf("invalid compression method");
+                DEBUG_PRINT("invalid compression method");
+                free_bitreader(br);
+                free_chunks(chunks, valid_chunks);
                 return -1;
         }
         if (filterm != 0)  {
-                printf("invalid filter method");
+                DEBUG_PRINT("invalid filter method");
+                free_bitreader(br);
+                free_chunks(chunks, valid_chunks);
                 return -1;
         }
         if (colort != 6)  {
-                printf("only truecolor alpha supported");
+                DEBUG_PRINT("only truecolor alpha supported");
+                free_bitreader(br);
+                free_chunks(chunks, valid_chunks);
                 return -1;
         }
         if (bitd != 8)  {
-                printf("only bitdepth = 8 supported");
+                DEBUG_PRINT("only bitdepth = 8 supported");
+                free_bitreader(br);
+                free_chunks(chunks, valid_chunks);
                 return -1;
         }
         if (interlacem != 0)  {
-                printf("interlacing not supported");
+                DEBUG_PRINT("interlacing not supported");
+                free_bitreader(br);
+                free_chunks(chunks, valid_chunks);
                 return -1;
         }
-        printf("width: %u height: %u\n", width, height);
+        DEBUG_PRINT("width: %u height: %u\n", width, height);
 
 
         // compiling IDAT chunks
         FILE *tmp = tmpfile();
         int idat_chunk_lengths = 0;
         if (tmp == NULL) {
-                printf("unable to create tmp file for IDAT chunks\n");
+                DEBUG_PRINT("unable to create tmp file for IDAT chunks\n");
+                free_bitreader(br);
+                free_chunks(chunks, valid_chunks);
                 return -1;
         }
         // taking advantage of PNG spec requiring consecutive IDAT chunks
@@ -115,7 +129,7 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 if (chunks[i].chunk_type != IDAT) {
                         continue;
                 }
-                printf("found IDAT of length: %d\n", chunks[i].chunk_length);
+                DEBUG_PRINT("found IDAT of length: %d\n", chunks[i].chunk_length);
                 idat_chunk_lengths += chunks[i].chunk_length;
                 for (unsigned int j = 0; j < chunks[i].chunk_length;
                      j++) {
@@ -123,7 +137,6 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 }
         }
 
-        //char *decompressed_bytes = malloc(sizeof(char) * width * height * 4);
         char *decompressed_bytes = malloc(sizeof(char) * (width * 4 + 1) * height);
 
         fflush(tmp);
@@ -133,7 +146,7 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         idat_br->numbits = 0;
         idat_br->b = 0;
         decompress(idat_br, decompressed_bytes);
-        printf("decompress finished\n");
+        DEBUG_PRINT("decompress finished\n");
         fflush(stdout);
 
         int bytes_per_pixel = 4;
@@ -141,7 +154,6 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
 
         // Reconstructed array of pixels
         unsigned char *recon = malloc(sizeof(unsigned char) * height * stride);
-        //recon = malloc(sizeof(unsigned char) * height * stride);
 
         int idat_iterator = 0;
         for (int r = 0; r < height; r++) {
@@ -161,7 +173,7 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                         } else if (filter_type == 4) {
                                 recon_x = filter_x + paeth_predictor(r, c, recon, stride);
                         } else {
-                                //printf("Unknown filter type %d\n", filter_type);
+                                DEBUG_PRINT("Unknown filter type %d\n", filter_type);
                         }
                         recon[r * stride + c] = recon_x & 255;
                 }
@@ -172,15 +184,24 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         *bytes = recon;
 
         // cleanup
+        free_chunks(chunks, valid_chunks);
+        free(decompressed_bytes);
+        free_bitreader(idat_br);
+        free_bitreader(br);
+
+        return 0;
+}
+
+void free_chunks(struct chunk *chunks, int valid_chunks)
+{
+        // cleanup
         for (int i = 0; i < valid_chunks; i++) {
                 if (chunks[i].chunk_data != NULL) {
                         free(chunks[i].chunk_data);
                 }
         }
-        free(decompressed_bytes);
-        free_bitreader(idat_br);
-        free_bitreader(br);
 }
+
 
 int paeth_predictor(int row, int col, unsigned char recon[], int stride) {
         int a = recon_a(row, col, recon, stride);
@@ -236,7 +257,7 @@ void print_chunk_type(unsigned int chunk_type) {
                 letters[i] = (chunk_type >> ((3 - i) * 8)) & 255;
         }
         letters[4] = '\0';
-        printf("chunk_type: %s\n", letters);
+        DEBUG_PRINT("chunk_type: %s\n", letters);
 }
 
 int read_chunk(struct bitreader *br, struct chunk *c)
@@ -244,7 +265,7 @@ int read_chunk(struct bitreader *br, struct chunk *c)
         // Reading chunks
         // File is big endian, so need to hack it with bitreader
         c->chunk_length = read_four_bytes(br);
-        printf("chunk length: %u\n", c->chunk_length);
+        DEBUG_PRINT("chunk length: %u\n", c->chunk_length);
 
         c->chunk_type = read_four_bytes(br);
 
