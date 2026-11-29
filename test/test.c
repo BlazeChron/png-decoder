@@ -45,6 +45,8 @@ bit-depth
 - 16 //TODO not supported
 */
 
+// TODO Try adding flag bits? such as bas = 1, sXX = 2, BAS | SXX flag
+
 int is_valid_test_image(char *fn) {
     // TODO add assert that it matches the length
     char filename[13];
@@ -55,14 +57,17 @@ int is_valid_test_image(char *fn) {
 
     int valid = 1;
     // TODO currently only XXXn6a08 works
+    // -------------- Interlacing filter -------------- 
     if (filename[3] != 'n') {
         valid = 0;
     }
 
+    // -------------- Color-type filter -------------- 
     if (filename[4] != '6' || filename[5] != 'a') {
         valid = 0;
     }
 
+    // -------------- Bit-depth filter -------------- 
     if (filename[6] != '0' || filename[7] != '8') {
         valid = 0;
     }
@@ -134,6 +139,7 @@ int main(int argc, char *argv[])
                 printf("%3d/%3d: %s failed test\n", tests_passed, total_tests, ent->d_name);
             }
         } else {
+            printf("         %s failed filter, skipping...\n", ent->d_name);
             //printf("Found %s, failed filter, skipping...\n", ent->d_name);
         }
     } 
