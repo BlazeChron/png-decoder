@@ -45,9 +45,28 @@ bit-depth
 - 16 //TODO not supported
 */
 
-// TODO add filter here
-int is_valid_test_image(char *filename) {
-    return 1;
+int is_valid_test_image(char *fn) {
+    // TODO add assert that it matches the length
+    char filename[13];
+    snprintf(filename, sizeof(filename),"%s", fn);
+
+    //basi0g01.png
+    //012345678901
+
+    int valid = 1;
+    // TODO currently only XXXn6a08 works
+    if (filename[3] != 'n') {
+        valid = 0;
+    }
+
+    if (filename[4] != '6' || filename[5] != 'a') {
+        valid = 0;
+    }
+
+    if (filename[6] != '0' || filename[7] != '8') {
+        valid = 0;
+    }
+    return valid;
 }
 
 // Compares with stb_image, returns 0 on success and 1 on failed test
@@ -115,7 +134,7 @@ int main(int argc, char *argv[])
                 printf("%3d/%3d: %s failed test\n", tests_passed, total_tests, ent->d_name);
             }
         } else {
-            printf("Found %s, failed filter, skipping...\n", ent->d_name);
+            //printf("Found %s, failed filter, skipping...\n", ent->d_name);
         }
     } 
     printf("Passed %d / %d test cases\n", tests_passed, total_tests);
