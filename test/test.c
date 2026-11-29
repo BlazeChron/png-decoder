@@ -74,9 +74,7 @@ int compare_with_stb_image(char *full_filepath) {
                     test_failed = data[idx] != bytes[idx];
             }
         }
-        //printf(test_failed ? "Test failed\n" : "Test passed\n");
     } else {
-        printf("unable to parse file\n");
         test_failed = 1;
     }
 
@@ -92,7 +90,6 @@ int main(int argc, char *argv[])
     // Look through test images in directory
     char filedir[] = "./test/pngsuite/png/";
     char fullpath[sizeof(filedir) + 13];
-    printf("sizeof(filedir) %ld\n", sizeof(filedir));
     DIR *dir;
     struct dirent *ent;
     if ((dir = opendir(filedir)) == NULL) {
@@ -113,21 +110,18 @@ int main(int argc, char *argv[])
             sprintf(fullpath, "%s%s", filedir, ent->d_name);
             if (compare_with_stb_image(fullpath) == 0) {
                 tests_passed++;
-                printf("%s passed test\n", ent->d_name);
+                printf("%3d/%3d: %s passed test\n", tests_passed, total_tests, ent->d_name);
             } else {
-                printf("%s failed test\n", ent->d_name);
+                printf("%3d/%3d: %s failed test\n", tests_passed, total_tests, ent->d_name);
             }
         } else {
-            printf("Found %s, skipping...\n", ent->d_name);
+            printf("Found %s, failed filter, skipping...\n", ent->d_name);
         }
     } 
     printf("Passed %d / %d test cases\n", tests_passed, total_tests);
     closedir(dir);
-//basn6a08.png
 
 /*
-
-
     // TODO optional print, remove for actual program
 #ifndef GITHUB_ACTIONS
     printf("github actions is not active\n");
@@ -156,6 +150,5 @@ int main(int argc, char *argv[])
     free(bytes);
 */
 
-//    return test_failed; // return 1 if failed for github actions
-    return 0; // return 1 if failed for github actions
+    return tests_passed != total_tests; // return 1 if failed for github actions
 }
