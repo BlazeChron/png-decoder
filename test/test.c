@@ -68,9 +68,10 @@ int is_valid_test_image(char *fn) {
     }
 
     // -------------- Bit-depth filter -------------- 
-    if (filename[6] != '0' || filename[7] != '8') {
-        valid = 0;
-    }
+    //if (!(filename[6] == '0' && filename[7] == '8')
+    //    && !(filename[6] == '1' && filename[7] == '6')) {
+    //    valid = 0;
+    //}
     return valid;
 }
 

@@ -18,10 +18,10 @@ struct chunk {
 int read_chunk(struct bitreader *br, struct chunk *c);
 void print_chunk_type(unsigned int chunk_type);
 unsigned int read_four_bytes(struct bitreader *br);
-int paeth_predictor(int r, int c, unsigned char recon[], int width);
-int recon_a(int r, int c, unsigned char recon[], int width);
+int paeth_predictor(int row, int col, unsigned char recon[], int stride, int bytes_per_pixel);
+int recon_a(int r, int c, unsigned char recon[], int width, int bytes_per_pixel);
 int recon_b(int r, int c, unsigned char recon[], int width);
-int recon_c(int r, int c, unsigned char recon[], int width);
+int recon_c(int r, int c, unsigned char recon[], int stride, int bytes_per_pixel);
 void free_chunks(struct chunk *chunks, int valid_chunks);
 
 int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
@@ -99,12 +99,12 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 free_chunks(chunks, valid_chunks);
                 return -1;
         }
-        if (bitd != 8)  {
-                DEBUG_PRINT("only bitdepth = 8 supported");
-                free_bitreader(br);
-                free_chunks(chunks, valid_chunks);
-                return -1;
-        }
+        //if (bitd != 8 && bitd != 16)  {
+        //        DEBUG_PRINT("only bitdepth = 8 supported");
+        //        free_bitreader(br);
+        //        free_chunks(chunks, valid_chunks);
+        //        return -1;
+        //}
         if (interlacem != 0)  {
                 DEBUG_PRINT("interlacing not supported");
                 free_bitreader(br);
@@ -137,7 +137,11 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 }
         }
 
-        char *decompressed_bytes = malloc(sizeof(char) * (width * 4 + 1) * height);
+        // bits per color * num colors per pixel / 8 bits per byte
+        int num_colors = 4; // TODO make this change for grayscale rgb etc.
+        int bytes_per_pixel = bitd * num_colors / 8;
+        int stride = width * bytes_per_pixel;
+        char *decompressed_bytes = malloc(sizeof(char) * (width * bytes_per_pixel + 1) * height);
 
         fflush(tmp);
         rewind(tmp);
@@ -147,10 +151,6 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         idat_br->b = 0;
         decompress(idat_br, decompressed_bytes);
         DEBUG_PRINT("decompress finished\n");
-        fflush(stdout);
-
-        int bytes_per_pixel = 4;
-        int stride = width * bytes_per_pixel;
 
         // Reconstructed array of pixels
         unsigned char *recon = malloc(sizeof(unsigned char) * height * stride);
@@ -164,14 +164,14 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                         if (filter_type == 0) {
                                 recon_x = filter_x;
                         } else if (filter_type == 1) {
-                                recon_x = filter_x + recon_a(r, c, recon, stride);
+                                recon_x = filter_x + recon_a(r, c, recon, stride, bytes_per_pixel);
                         } else if (filter_type == 2) {
                                 recon_x = filter_x + recon_b(r, c, recon, stride);
                         } else if (filter_type == 3) {
-                                int ave = (recon_a(r, c, recon, stride) + recon_b(r, c, recon, stride)) / 2;
+                                int ave = (recon_a(r, c, recon, stride, bytes_per_pixel) + recon_b(r, c, recon, stride)) / 2;
                                 recon_x = filter_x + ave;
                         } else if (filter_type == 4) {
-                                recon_x = filter_x + paeth_predictor(r, c, recon, stride);
+                                recon_x = filter_x + paeth_predictor(r, c, recon, stride, bytes_per_pixel);
                         } else {
                                 DEBUG_PRINT("Unknown filter type %d\n", filter_type);
                         }
@@ -203,10 +203,10 @@ void free_chunks(struct chunk *chunks, int valid_chunks)
 }
 
 
-int paeth_predictor(int row, int col, unsigned char recon[], int stride) {
-        int a = recon_a(row, col, recon, stride);
+int paeth_predictor(int row, int col, unsigned char recon[], int stride, int bytes_per_pixel) {
+        int a = recon_a(row, col, recon, stride, bytes_per_pixel);
         int b = recon_b(row, col, recon, stride);
-        int c = recon_c(row, col, recon, stride);
+        int c = recon_c(row, col, recon, stride, bytes_per_pixel);
         int p = a + b - c;
         int pa = p - a > 0 ? p - a : a - p;
         int pb = p - b > 0 ? p - b : b - p;
@@ -220,9 +220,9 @@ int paeth_predictor(int row, int col, unsigned char recon[], int stride) {
         }
 }
 
-int recon_a(int r, int c, unsigned char recon[], int stride) {
-        if (c >= 4) {
-                return recon[r * stride + c - 4];
+int recon_a(int r, int c, unsigned char recon[], int stride, int bytes_per_pixel) {
+        if (c >= bytes_per_pixel) {
+                return recon[r * stride + c - bytes_per_pixel];
         } else {
                 return 0;
         }
@@ -234,9 +234,9 @@ int recon_b(int r, int c, unsigned char recon[], int stride) {
                 return 0;
         }
 }
-int recon_c(int r, int c, unsigned char recon[], int stride) {
-        if (r > 0 && c >= 4) {
-                return recon[(r - 1) * stride + c - 4];
+int recon_c(int r, int c, unsigned char recon[], int stride, int bytes_per_pixel) {
+        if (r > 0 && c >= bytes_per_pixel) {
+                return recon[(r - 1) * stride + c - bytes_per_pixel];
         } else {
                 return 0;
         }
