@@ -24,4 +24,4 @@
      -2 - bytes is not NULL
  */
 int decode_png_file(char *filename, unsigned char **bytes, unsigned int* width,
-                    unsigned int* height);
+                    unsigned int* height, int *n);

@@ -25,7 +25,7 @@ int recon_c(int r, int c, unsigned char recon[], int stride, int bytes_per_pixel
 void free_chunks(struct chunk *chunks, int valid_chunks);
 
 int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
-                    unsigned int* h)
+                    unsigned int* h, int *n)
 {
         if (*bytes != NULL) {
                 DEBUG_PRINT("bytes pointer is not NULL\n");
@@ -70,6 +70,7 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         unsigned int compm = 0;
         unsigned int filterm = 0;
         unsigned int interlacem = 0;
+
         for (int i = 3; i >= 0; i--) {
                 width |= *(chunks[0].chunk_data + ihdr_index++) << (i * 8);
         }
@@ -93,12 +94,51 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 free_chunks(chunks, valid_chunks);
                 return -1;
         }
-        if (colort != 6)  {
-                DEBUG_PRINT("only truecolor alpha supported");
+        {
+            int valid = 0;
+            switch(colort) {
+                case 0: {
+                    // flags don't collide so it doesn't matter
+                    unsigned int allowed_bitd = 1 + 2 + 4 + 8 + 16;
+                    valid = (bitd & allowed_bitd) != 0;
+                    *n = 1;
+                } break;
+                case 2: {
+                    unsigned int allowed_bitd = 8 + 16;
+                    valid = (bitd & allowed_bitd) != 0;
+                    *n = 3;
+                } break;
+                case 3: {
+                    unsigned int allowed_bitd = 1 + 2 + 4 + 8;
+                    valid = (bitd & allowed_bitd) != 0;
+                } break;
+                case 4: {
+                    unsigned int allowed_bitd = 8 + 16;
+                    valid = (bitd & allowed_bitd) != 0;
+                    *n = 2;
+                } break;
+                case 6: {
+                    unsigned int allowed_bitd = 8 + 16;
+                    valid = (bitd & allowed_bitd) != 0;
+                    *n = 4;
+                } break;
+                default: {
+                    // invalid colort bitd combination
+                } break;
+            }
+            if (!valid) {
+                DEBUG_PRINT("colort + bitd combination is invalid\n");
                 free_bitreader(br);
                 free_chunks(chunks, valid_chunks);
                 return -1;
+            }
         }
+        //if (colort != 6)  {
+        //        DEBUG_PRINT("only truecolor alpha supported");
+        //        free_bitreader(br);
+        //        free_chunks(chunks, valid_chunks);
+        //        return -1;
+        //}
         //if (bitd != 8 && bitd != 16)  {
         //        DEBUG_PRINT("only bitdepth = 8 supported");
         //        free_bitreader(br);
@@ -138,8 +178,13 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         }
 
         // bits per color * num colors per pixel / 8 bits per byte
-        int num_colors = 4; // TODO make this change for grayscale rgb etc.
+        int num_colors = *n;
+        // TODO  This is the wrong assumption for non 8 bit aligned .png files
         int bytes_per_pixel = bitd * num_colors / 8;
+        if (bytes_per_pixel < 1) {
+            bytes_per_pixel = 1;
+        }
+        DEBUG_PRINT("num_colors: %d bitd: %d bytesperpixel: %d\n", num_colors, bitd, bytes_per_pixel);
         int stride = width * bytes_per_pixel;
         char *decompressed_bytes = malloc(sizeof(char) * (width * bytes_per_pixel + 1) * height);
 
