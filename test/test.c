@@ -77,14 +77,16 @@ int is_valid_test_image(char *fn) {
 
 // Compares with stb_image, returns 0 on success and 1 on failed test
 int compare_with_stb_image(char *full_filepath) {
-    int width, height, n;
+    int width, height, n0, n1;
 
     // own api
     unsigned char *bytes = NULL;
-    decode_png_file(full_filepath, &bytes, &width, &height);
+    decode_png_file(full_filepath, &bytes, &width, &height, &n0);
 
     // stb_image.h implementation
-    unsigned char *data = stbi_load(full_filepath, &width, &height, &n, 0);
+    unsigned char *data = stbi_load(full_filepath, &width, &height, &n1, 0);
+    int n = n1;
+    printf("n0: %d, n1: %d\n", n0, n1);
 
     // ... process data if not NULL ...
     // ... x = width, y = height, n = # 8-bit components per pixel ...
@@ -126,8 +128,10 @@ int main(int argc, char *argv[])
     int total_tests = 0;
     int tests_passed = 0;
     while((ent = readdir(dir)) != NULL) {
+        printf("%s", ent->d_name);
+        fflush(stdout);
         if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
-            printf("Found %s, not a file, skipping...\n", ent->d_name);
+            printf(": not a file, skipping...\n");
             continue;
         }
         if (is_valid_test_image(ent->d_name)) {
@@ -135,13 +139,12 @@ int main(int argc, char *argv[])
             snprintf(fullpath, sizeof(fullpath),"%s%.13s", filedir, ent->d_name);
             if (compare_with_stb_image(fullpath) == 0) {
                 tests_passed++;
-                printf("%3d/%3d: %s passed test\n", tests_passed, total_tests, ent->d_name);
+                printf(": Passed %3d/%3d\n", tests_passed, total_tests);
             } else {
-                printf("%3d/%3d: %s failed test\n", tests_passed, total_tests, ent->d_name);
+                printf(": Failed %3d/%3d\n", tests_passed, total_tests);
             }
         } else {
-            printf("         %s failed filter, skipping...\n", ent->d_name);
-            //printf("Found %s, failed filter, skipping...\n", ent->d_name);
+            printf(": Failed filter, skipping...\n");
         }
     } 
     printf("Passed %d / %d test cases\n", tests_passed, total_tests);
