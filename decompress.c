@@ -259,7 +259,7 @@ int inflate_block_fixed(struct bitreader *br, char **db)
                                                             alphabet);
         
         for (int j = 0; j < 30; j++) {
-                bit_len[i] = 5;
+                bit_len[j] = 5;
         }
         struct huffman_tree *distance_tree = bl_list_to_tree(bit_len, 30,
                                                              alphabet);
