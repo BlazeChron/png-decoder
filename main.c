@@ -29,10 +29,37 @@ int compare_with_stb_image(char *full_filepath) {
             for (int j = 0; j < width * n; j++) {
                     int idx = i * width * n + j;
                     test_failed = data[idx] != bytes[idx];
+                    if (data[idx] != bytes[idx]) {
+                        //printf("idx: %d Expected: %d Output: %d\n", idx, data[idx], bytes[idx]);
+                        printf("?");
+                    } else {
+                        printf(data[idx] ? "1" : " ");
+                    }
             }
+            printf("\n");
         }
     } else {
         test_failed = 1;
+    }
+
+        printf("\n");
+        printf("\n");
+    for (int i = 0; i < height; i++) {
+        for (int j = 0; j < width * n; j++) {
+                int idx = i * width * n + j;
+                printf(bytes[idx] ? "1" : " ");
+        }
+        printf("\n");
+    }
+        printf("\n");
+        printf("\n");
+
+    for (int i = 0; i < height; i++) {
+        for (int j = 0; j < width * n; j++) {
+                int idx = i * width * n + j;
+                printf(data[idx] ? "1" : " ");
+        }
+        printf("\n");
     }
 
     stbi_image_free(data);
@@ -51,7 +78,8 @@ int main(int argc, char *argv[])
         char filedir[] = "./test/pngsuite/png/";
         char fullpath[sizeof(filedir) + 13];
         snprintf(fullpath, sizeof(fullpath),"%s%.13s", filedir, argv[1]);
-        compare_with_stb_image(fullpath);
+        int test_failed = compare_with_stb_image(fullpath);
+        printf(test_failed ? "test failed\n" : "test passed\n");
 
         //char *filename = argv[1];
         //unsigned char *bytes = NULL;

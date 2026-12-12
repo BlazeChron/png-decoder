@@ -94,6 +94,7 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 free_chunks(chunks, valid_chunks);
                 return -1;
         }
+
         {
             int valid = 0;
             switch(colort) {
@@ -132,19 +133,16 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 free_chunks(chunks, valid_chunks);
                 return -1;
             }
+
+            // TODO enable bitd = 16
+            if (bitd == 16) {
+                DEBUG_PRINT("bitd 16 not yet implemented\n");
+                free_bitreader(br);
+                free_chunks(chunks, valid_chunks);
+                return -1;
+            }
         }
-        //if (colort != 6)  {
-        //        DEBUG_PRINT("only truecolor alpha supported");
-        //        free_bitreader(br);
-        //        free_chunks(chunks, valid_chunks);
-        //        return -1;
-        //}
-        //if (bitd != 8 && bitd != 16)  {
-        //        DEBUG_PRINT("only bitdepth = 8 supported");
-        //        free_bitreader(br);
-        //        free_chunks(chunks, valid_chunks);
-        //        return -1;
-        //}
+
         if (interlacem != 0)  {
                 DEBUG_PRINT("interlacing not supported");
                 free_bitreader(br);
@@ -177,16 +175,17 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 }
         }
 
-        // bits per color * num colors per pixel / 8 bits per byte
-        int num_colors = *n;
-        // TODO  This is the wrong assumption for non 8 bit aligned .png files
-        int bytes_per_pixel = bitd * num_colors / 8;
-        if (bytes_per_pixel < 1) {
-            bytes_per_pixel = 1;
-        }
-        DEBUG_PRINT("num_colors: %d bitd: %d bytesperpixel: %d\n", num_colors, bitd, bytes_per_pixel);
+        int num_color_channels = *n; // number of color channels
+
+        // TODO output is fixed at 8 bits per color channel
+        // Should it be adjustable?
+        int bytes_per_pixel = num_color_channels;
+
+        DEBUG_PRINT("num_color_channels: %d bitd: %d bytesperpixel: %d\n", num_color_channels, bitd, bytes_per_pixel);
+
         int stride = width * bytes_per_pixel;
-        char *decompressed_bytes = malloc(sizeof(char) * (width * bytes_per_pixel + 1) * height);
+        // TODO this is an over/underestimate when bitd != 8
+        char *decompressed_bytes = malloc(sizeof(char) * (stride + 1) * height);
 
         fflush(tmp);
         rewind(tmp);
@@ -196,32 +195,55 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         idat_br->b = 0;
         decompress(idat_br, decompressed_bytes);
         DEBUG_PRINT("decompress finished\n");
+        if (decompressed_bytes == NULL) {
+                DEBUG_PRINT("failed decompress\n");
+                free_chunks(chunks, valid_chunks);
+                free_bitreader(idat_br);
+                free_bitreader(br);
+                *bytes = NULL;
+        }
 
         // Reconstructed array of pixels
-        unsigned char *recon = malloc(sizeof(unsigned char) * height * stride);
+        int recon_size = sizeof(unsigned char) * height * stride;
+        unsigned char *recon = malloc(recon_size);
 
         int idat_iterator = 0;
+        unsigned int bitd_mask = (unsigned int)bitd * 2 - 1;
         for (int r = 0; r < height; r++) {
+                // Leading filter byte
                 unsigned char filter_type = decompressed_bytes[idat_iterator++];
-                for (int c = 0; c < stride; c++) {
-                        int filter_x = decompressed_bytes[idat_iterator++];
-                        int recon_x = 0;
-                        if (filter_type == 0) {
-                                recon_x = filter_x;
-                        } else if (filter_type == 1) {
-                                recon_x = filter_x + recon_a(r, c, recon, stride, bytes_per_pixel);
-                        } else if (filter_type == 2) {
-                                recon_x = filter_x + recon_b(r, c, recon, stride);
-                        } else if (filter_type == 3) {
-                                int ave = (recon_a(r, c, recon, stride, bytes_per_pixel) + recon_b(r, c, recon, stride)) / 2;
-                                recon_x = filter_x + ave;
-                        } else if (filter_type == 4) {
-                                recon_x = filter_x + paeth_predictor(r, c, recon, stride, bytes_per_pixel);
-                        } else {
-                                DEBUG_PRINT("Unknown filter type %d\n", filter_type);
+                int c = 0;
+                while (c < stride) {
+                        unsigned int curr_byte = decompressed_bytes[idat_iterator++];
+                        for (int i = 8 / bitd - 1; i >= 0; i--) {
+                                unsigned int filter_x = curr_byte >> (i * bitd);
+                                filter_x = filter_x & bitd_mask;
+                                unsigned int recon_x = 0;
+                                if (filter_type == 0) {
+                                        recon_x = filter_x;
+                                } else if (filter_type == 1) {
+                                        recon_x = filter_x + recon_a(r, c, recon, stride, bytes_per_pixel);
+                                } else if (filter_type == 2) {
+                                        recon_x = filter_x + recon_b(r, c, recon, stride);
+                                } else if (filter_type == 3) {
+                                        int ave = (recon_a(r, c, recon, stride, bytes_per_pixel) + recon_b(r, c, recon, stride)) / 2;
+                                        recon_x = filter_x + ave;
+                                } else if (filter_type == 4) {
+                                        recon_x = filter_x + paeth_predictor(r, c, recon, stride, bytes_per_pixel);
+                                } else {
+                                        DEBUG_PRINT("Unknown filter type %d\n", filter_type);
+                                }
+                                recon[r * stride + c] = recon_x & 255;
+                                c++;
                         }
-                        recon[r * stride + c] = recon_x & 255;
                 }
+        }
+
+        // normalise values to 255
+        int intended_output_format = 255; //8 bits
+        for (int i = 0; i < recon_size; i++) {
+                int tmp = (int)recon[i] * intended_output_format / ((1 << bitd) - 1);
+                recon[i] = tmp & 255;
         }
 
         *w = width;

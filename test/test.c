@@ -63,10 +63,14 @@ int is_valid_test_image(char *fn) {
     }
 
     // -------------- Color-type filter -------------- 
-    if (filename[4] != '6' || filename[5] != 'a') {
+    if (!(filename[4] == '6' && filename[5] == 'a')
+        && !(filename[4] == '0' && filename[5] == 'g')) {
         valid = 0;
     }
 
+    if (filename[6] == '1' && filename[7] == '6') {
+        valid = 0;
+    }
     // -------------- Bit-depth filter -------------- 
     //if (!(filename[6] == '0' && filename[7] == '8')
     //    && !(filename[6] == '1' && filename[7] == '6')) {
@@ -99,6 +103,9 @@ int compare_with_stb_image(char *full_filepath) {
             for (int j = 0; j < width * n; j++) {
                     int idx = i * width * n + j;
                     test_failed = data[idx] != bytes[idx];
+                    if (data[idx] != bytes[idx]) {
+                        printf("Expected: %d Output: %d\n", data[idx], bytes[idx]);
+                    }
             }
         }
     } else {
