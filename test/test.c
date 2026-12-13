@@ -57,6 +57,11 @@ int is_valid_test_image(char *fn) {
 
     int valid = 1;
     // TODO currently only XXXn6a08 works
+
+    if (!(filename[0] == 'b' && filename[1] == 'a' && filename[2] == 's')) {
+        valid = 0;
+    }
+
     // -------------- Interlacing filter -------------- 
     if (filename[3] != 'n') {
         valid = 0;

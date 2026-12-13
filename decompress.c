@@ -251,17 +251,17 @@ int inflate_block_fixed(struct bitreader *br, char **db)
         while (i < 288) {
                bit_len[i++] = 8; 
         }
-        unsigned int alphabet[286] = {0};
-        for (int j = 0; j < 286; j++) {
+        unsigned int alphabet[288] = {0};
+        for (int j = 0; j < 288; j++) {
                 alphabet[j] = j;
         }
-        struct huffman_tree *literal_tree = bl_list_to_tree(bit_len, 286,
+        struct huffman_tree *literal_tree = bl_list_to_tree(bit_len, 288,
                                                             alphabet);
         
-        for (int j = 0; j < 30; j++) {
+        for (int j = 0; j < 32; j++) {
                 bit_len[j] = 5;
         }
-        struct huffman_tree *distance_tree = bl_list_to_tree(bit_len, 30,
+        struct huffman_tree *distance_tree = bl_list_to_tree(bit_len, 32,
                                                              alphabet);
         inflate_block_data(br, literal_tree, distance_tree, db);
 
