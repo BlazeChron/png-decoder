@@ -28,12 +28,12 @@ int compare_with_stb_image(char *full_filepath) {
         for (int i = 0; i < height; i++) {
             for (int j = 0; j < width * n; j++) {
                     int idx = i * width * n + j;
-                    test_failed = data[idx] != bytes[idx];
+                    test_failed = (data[idx] != bytes[idx]) || test_failed;
                     if (data[idx] != bytes[idx]) {
-                        //printf("idx: %d Expected: %d Output: %d\n", idx, data[idx], bytes[idx]);
-                        printf("?");
+                        printf("idx: %d Expected: %d Output: %d\n", idx, data[idx], bytes[idx]);
+                        //printf("?");
                     } else {
-                        printf(data[idx] ? "1" : " ");
+                        //printf(data[idx] ? "1" : " ");
                     }
             }
             printf("\n");

@@ -208,7 +208,7 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         unsigned char *recon = malloc(recon_size);
 
         int idat_iterator = 0;
-        unsigned int bitd_mask = (unsigned int)bitd * 2 - 1;
+        unsigned int bitd_mask = (1 << bitd) - 1;
         for (int r = 0; r < height; r++) {
                 // Leading filter byte
                 unsigned char filter_type = decompressed_bytes[idat_iterator++];

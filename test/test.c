@@ -107,7 +107,7 @@ int compare_with_stb_image(char *full_filepath) {
         for (int i = 0; i < height; i++) {
             for (int j = 0; j < width * n; j++) {
                     int idx = i * width * n + j;
-                    test_failed = data[idx] != bytes[idx];
+                    test_failed = (data[idx] != bytes[idx]) || test_failed;
                     if (data[idx] != bytes[idx]) {
                         printf("Expected: %d Output: %d\n", data[idx], bytes[idx]);
                     }
