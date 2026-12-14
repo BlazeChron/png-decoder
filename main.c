@@ -92,17 +92,32 @@ int main(int argc, char *argv[])
 
         FILE *outfile = fopen("thingy.txt", "w");
         char pixel[18];
-        //for (int i = 0; i < height; i++) {
-        //        for (int j = 0; j < width * 3; j+= 3) {
-        //                int idx = i * width * 3 + j;
-        //                sprintf(pixel, "[%hhu,%hhu,%hhu]", 
-        //                        bytes[idx],
-        //                        bytes[idx + 1],
-        //                        bytes[idx + 2]);
-        //                fputs(pixel, outfile);
-        //        }
-        //        fputs("\n", outfile);
-        //}
+
+        unsigned char *data = stbi_load(fullpath, &width, &height, &n0, 0);
+        printf("width: %u height: %u\n", width, height);
+        FILE *outfile2 = fopen("thingy2.txt", "w");
+#if BYTES_PER_PIXEL == 1
+        for (int i = 0; i < height; i++) {
+                for (int j = 0; j < width * 1; j+= 1) {
+                        int idx = i * width * 1 + j;
+                        sprintf(pixel, "[%hhu]", 
+                                bytes[idx]);
+                        fputs(pixel, outfile);
+                }
+                fputs("\n", outfile);
+        }
+
+        for (int i = 0; i < height; i++) {
+                for (int j = 0; j < width * 1; j+= 1) {
+                        int idx = i * width * 1 + j;
+                        sprintf(pixel, "[%hhu]", 
+                                data[idx]);
+                        fputs(pixel, outfile2);
+                }
+                fputs("\n", outfile2);
+        }
+#endif
+#if BYTES_PER_PIXEL == 2
         for (int i = 0; i < height; i++) {
                 for (int j = 0; j < width * 2; j+= 2) {
                         int idx = i * width * 2 + j;
@@ -113,35 +128,72 @@ int main(int argc, char *argv[])
                 }
                 fputs("\n", outfile);
         }
-        fclose(outfile);
-        free(bytes);
 
-        unsigned char *data = stbi_load(fullpath, &width, &height, &n0, 0);
-        printf("width: %u height: %u\n", width, height);
-
-        outfile = fopen("thingy2.txt", "w");
-        //for (int i = 0; i < height; i++) {
-        //        for (int j = 0; j < width * 4; j+= 4) {
-        //                int idx = i * width * 4 + j;
-        //                sprintf(pixel, "[%hhu,%hhu,%hhu,%hhu]", 
-        //                        data[idx],
-        //                        data[idx + 1],
-        //                        data[idx + 2],
-        //                        data[idx + 3]);
-        //                fputs(pixel, outfile);
-        //        }
-        //        fputs("\n", outfile);
-        //}
         for (int i = 0; i < height; i++) {
                 for (int j = 0; j < width * 2; j+= 2) {
                         int idx = i * width * 2 + j;
                         sprintf(pixel, "[%hhu,%hhu]", 
                                 data[idx],
                                 data[idx + 1]);
+                        fputs(pixel, outfile2);
+                }
+                fputs("\n", outfile2);
+        }
+#endif
+#if BYTES_PER_PIXEL == 3
+        for (int i = 0; i < height; i++) {
+                for (int j = 0; j < width * 3; j+= 3) {
+                        int idx = i * width * 3 + j;
+                        sprintf(pixel, "[%hhu,%hhu,%hhu]", 
+                                bytes[idx],
+                                bytes[idx + 1],
+                                bytes[idx + 2]);
                         fputs(pixel, outfile);
                 }
                 fputs("\n", outfile);
         }
+        
+        for (int i = 0; i < height; i++) {
+                for (int j = 0; j < width * 3; j+= 3) {
+                        int idx = i * width * 3 + j;
+                        sprintf(pixel, "[%hhu,%hhu,%hhu]", 
+                                data[idx],
+                                data[idx + 1],
+                                data[idx + 2]);
+                        fputs(pixel, outfile2);
+                }
+                fputs("\n", outfile2);
+        }
+#endif
+#if BYTES_PER_PIXEL == 4
+        for (int i = 0; i < height; i++) {
+                for (int j = 0; j < width * 4; j+= 4) {
+                        int idx = i * width * 4 + j;
+                        sprintf(pixel, "[%hhu,%hhu,%hhu,%hhu]", 
+                                bytes[idx],
+                                bytes[idx + 1],
+                                bytes[idx + 2],
+                                bytes[idx + 3]);
+                        fputs(pixel, outfile);
+                }
+                fputs("\n", outfile);
+        }
+        
+        for (int i = 0; i < height; i++) {
+                for (int j = 0; j < width * 4; j+= 4) {
+                        int idx = i * width * 4 + j;
+                        sprintf(pixel, "[%hhu,%hhu,%hhu,%hhu]", 
+                                data[idx],
+                                data[idx + 1],
+                                data[idx + 2],
+                                data[idx + 3]);
+                        fputs(pixel, outfile2);
+                }
+                fputs("\n", outfile2);
+        }
+#endif
         fclose(outfile);
+        free(bytes);
+        fclose(outfile2);
         free(data);
 }

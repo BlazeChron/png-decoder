@@ -264,6 +264,27 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                                 recon[i * 2] = recon[i];
                         }
                 } else if (colort == 2) {
+                        // This is RGB 3 * 2 bytes big
+                        unsigned char transparent_r = *(trns_chunkptr->chunk_data + 1);
+                        unsigned char transparent_g = *(trns_chunkptr->chunk_data + 3);
+                        unsigned char transparent_b = *(trns_chunkptr->chunk_data + 5);
+                        DEBUG_PRINT("transparent_r: %u ", transparent_r);
+                        DEBUG_PRINT("transparent_g: %u ", transparent_g);
+                        DEBUG_PRINT("transparent_b: %u \n", transparent_b);
+                        DEBUG_PRINT("recon_size: %u \n", recon_size);
+                        for (int i = recon_size * 3 / 4 - 3; i >= 0; i-=3) {
+                                // shift everything by 1, max alpha value follows bitd
+                                if (recon[i] == transparent_r
+                                    && recon[i + 1] == transparent_g
+                                    && recon[i + 2] == transparent_b) {
+                                        recon[i * 4 / 3 + 3] = 0;
+                                } else {
+                                        recon[i * 4 / 3 + 3] = (~0) & ((1 << bitd) - 1);
+                                }
+                                recon[i * 4 / 3] = recon[i];
+                                recon[i * 4 / 3 + 1] = recon[i + 1];
+                                recon[i * 4 / 3 + 2] = recon[i + 2];
+                        }
                 } else {
                         // TODO should this return an error?
                         DEBUG_PRINT("Invalid presence of tRNS chunk\n");
