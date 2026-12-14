@@ -50,10 +50,16 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         struct chunk *chunksptr = chunks;
         // idk if there's a better way to do this
         unsigned int IEND = 'I' << 24 | 'E' << 16 | 'N' << 8 | 'D';
+        unsigned int tRNS = 't' << 24 | 'R' << 16 | 'N' << 8 | 'S';
+        struct chunk *trns_chunkptr = NULL;
         while (1) {
                 read_chunk(br, chunksptr);
                 print_chunk_type(chunksptr->chunk_type);
                 valid_chunks++;
+                if (chunksptr->chunk_type == tRNS) {
+                        // set alpha channel color here
+                        trns_chunkptr = chunksptr;
+                }
                 if (chunksptr->chunk_type == IEND) {
                         break;
                 }
@@ -184,7 +190,7 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         DEBUG_PRINT("num_color_channels: %d bitd: %d bytesperpixel: %d\n", num_color_channels, bitd, bytes_per_pixel);
 
         int stride = width * bytes_per_pixel;
-        // TODO this is an over/underestimate when bitd != 8
+        // this is an over/underestimate when bitd != 8
         char *decompressed_bytes = malloc(sizeof(char) * (stride + 1) * height);
 
         fflush(tmp);
@@ -204,7 +210,13 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
         }
 
         // Reconstructed array of pixels
-        int recon_size = sizeof(unsigned char) * height * stride;
+        int recon_size;
+        if (trns_chunkptr == NULL) {
+                recon_size = sizeof(unsigned char) * height * stride;
+        } else {
+                // note that the extra space is left to accomodate tRNS optional alpha channel
+                recon_size = sizeof(unsigned char) * height * (width * (bytes_per_pixel + 1));
+        }
         unsigned char *recon = malloc(recon_size);
 
         int idat_iterator = 0;
@@ -239,10 +251,29 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 }
         }
 
+        // POST PROCESSING
+        // tRNS ancillary chunk
+        if (trns_chunkptr != NULL) {
+                if (colort == 0) {
+                        // This is 2 bytes big
+                        unsigned char transparent = *(trns_chunkptr->chunk_data + 1);
+                        DEBUG_PRINT("transparent: %u chunk_data: %u %u", transparent, *(trns_chunkptr->chunk_data), *(trns_chunkptr->chunk_data + 1));
+                        for (int i = recon_size / 2 - 1; i >= 0; i--) {
+                                // shift everything by 1, max alpha value follows bitd
+                                recon[i * 2 + 1] = (recon[i] == transparent ? 0 : ~0) & ((1 << bitd) - 1);
+                                recon[i * 2] = recon[i];
+                        }
+                } else if (colort == 2) {
+                } else {
+                        // TODO should this return an error?
+                        DEBUG_PRINT("Invalid presence of tRNS chunk\n");
+                }
+        }
+
         // normalise values to 255
         int intended_output_format = 255; //8 bits
         for (int i = 0; i < recon_size; i++) {
-                int tmp = (int)recon[i] * intended_output_format / ((1 << bitd) - 1);
+                unsigned int tmp = (unsigned int)recon[i] * intended_output_format / ((1 << bitd) - 1);
                 recon[i] = tmp & 255;
         }
 

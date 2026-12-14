@@ -81,27 +81,67 @@ int main(int argc, char *argv[])
         int test_failed = compare_with_stb_image(fullpath);
         printf(test_failed ? "test failed\n" : "test passed\n");
 
-        //char *filename = argv[1];
-        //unsigned char *bytes = NULL;
-        //unsigned int width;
-        //unsigned int height;
-        //decode_png_file(filename, &bytes, &width, &height);
-        //printf("width: %u height: %u\n", width, height);
 
-        //FILE *outfile = fopen("thingy.txt", "w");
-        //char pixel[18];
+        // test output
+        unsigned char *bytes = NULL;
+        unsigned int width;
+        unsigned int height;
+        int n0;
+        decode_png_file(fullpath, &bytes, &width, &height, &n0);
+        printf("width: %u height: %u\n", width, height);
+
+        FILE *outfile = fopen("thingy.txt", "w");
+        char pixel[18];
         //for (int i = 0; i < height; i++) {
-        //        for (int j = 0; j < width * 4; j+= 4) {
-        //                int idx = i * width * 4 + j;
-        //                sprintf(pixel, "[%hhu,%hhu,%hhu,%hhu]", 
+        //        for (int j = 0; j < width * 3; j+= 3) {
+        //                int idx = i * width * 3 + j;
+        //                sprintf(pixel, "[%hhu,%hhu,%hhu]", 
         //                        bytes[idx],
         //                        bytes[idx + 1],
-        //                        bytes[idx + 2],
-        //                        bytes[idx + 3]);
+        //                        bytes[idx + 2]);
         //                fputs(pixel, outfile);
         //        }
         //        fputs("\n", outfile);
         //}
-        //fclose(outfile);
-        //free(bytes);
+        for (int i = 0; i < height; i++) {
+                for (int j = 0; j < width * 2; j+= 2) {
+                        int idx = i * width * 2 + j;
+                        sprintf(pixel, "[%hhu,%hhu]", 
+                                bytes[idx],
+                                bytes[idx + 1]);
+                        fputs(pixel, outfile);
+                }
+                fputs("\n", outfile);
+        }
+        fclose(outfile);
+        free(bytes);
+
+        unsigned char *data = stbi_load(fullpath, &width, &height, &n0, 0);
+        printf("width: %u height: %u\n", width, height);
+
+        outfile = fopen("thingy2.txt", "w");
+        //for (int i = 0; i < height; i++) {
+        //        for (int j = 0; j < width * 4; j+= 4) {
+        //                int idx = i * width * 4 + j;
+        //                sprintf(pixel, "[%hhu,%hhu,%hhu,%hhu]", 
+        //                        data[idx],
+        //                        data[idx + 1],
+        //                        data[idx + 2],
+        //                        data[idx + 3]);
+        //                fputs(pixel, outfile);
+        //        }
+        //        fputs("\n", outfile);
+        //}
+        for (int i = 0; i < height; i++) {
+                for (int j = 0; j < width * 2; j+= 2) {
+                        int idx = i * width * 2 + j;
+                        sprintf(pixel, "[%hhu,%hhu]", 
+                                data[idx],
+                                data[idx + 1]);
+                        fputs(pixel, outfile);
+                }
+                fputs("\n", outfile);
+        }
+        fclose(outfile);
+        free(data);
 }

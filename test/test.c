@@ -57,10 +57,13 @@ int is_valid_test_image(char *fn) {
 
     int valid = 1;
     // TODO currently only XXXn6a08 works
-
-    if (!(filename[0] == 'b' && filename[1] == 'a' && filename[2] == 's')) {
+    if (filename[0] == 'x') {
         valid = 0;
     }
+
+//    if (!(filename[0] == 'b' && filename[1] == 'a' && filename[2] == 's')) {
+//        valid = 0;
+//    }
 
     // -------------- Interlacing filter -------------- 
     if (filename[3] != 'n') {
@@ -68,10 +71,13 @@ int is_valid_test_image(char *fn) {
     }
 
     // -------------- Color-type filter -------------- 
-    if (!(filename[4] == '6' && filename[5] == 'a')
-        && !(filename[4] == '0' && filename[5] == 'g')) {
+    if (filename[4] == '3' && filename[5] == 'p') {
         valid = 0;
     }
+//    if (!(filename[4] == '6' && filename[5] == 'a')
+//        && !(filename[4] == '0' && filename[5] == 'g')) {
+//        valid = 0;
+//    }
 
     if (filename[6] == '1' && filename[7] == '6') {
         valid = 0;
