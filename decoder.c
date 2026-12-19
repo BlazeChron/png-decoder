@@ -217,35 +217,57 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 // note that the extra space is left to accomodate tRNS optional alpha channel
                 recon_size = sizeof(unsigned char) * height * (width * (bytes_per_pixel + 1));
         }
-        unsigned char *recon = malloc(recon_size);
 
-        int idat_iterator = 0;
+        // changing filter per line relies on unfiltered image data
+        // TODO make this more efficient, also free it
+        unsigned char *recon_init = malloc(recon_size);
+        //int idat_iterator0 = 0;
+        //for (int r = 0; r < height; r++) {
+        //        // Leading filter byte
+        //        unsigned char filter_type = decompressed_bytes[idat_iterator0++];
+        //        int c = 0;
+        //        while (c < stride) {
+        //                unsigned int curr_byte = decompressed_bytes[idat_iterator0++];
+        //                for (int i = 8 / bitd - 1; i >= 0; i--) {
+        //                        unsigned int filter_x = curr_byte >> (i * bitd);
+        //                        filter_x = filter_x & bitd_mask;
+        //                        recon_init[r * stride + c] = filter_x & 255;
+        //                        c++;
+        //                }
+        //        }
+        //}
+        unsigned char *recon = malloc(recon_size);
         unsigned int bitd_mask = (1 << bitd) - 1;
+        int idat_iterator = 0;
         for (int r = 0; r < height; r++) {
                 // Leading filter byte
                 unsigned char filter_type = decompressed_bytes[idat_iterator++];
+                DEBUG_PRINT("filter type %d\n", filter_type);
                 int c = 0;
                 while (c < stride) {
                         unsigned int curr_byte = decompressed_bytes[idat_iterator++];
+                        if (filter_type == 0) {
+                                curr_byte = curr_byte;
+                        } else if (filter_type == 1) {
+                                curr_byte = curr_byte + recon_a(r, c, recon, stride, bytes_per_pixel);
+                        } else if (filter_type == 2) {
+                                curr_byte = curr_byte + recon_b(r, c, recon, stride);
+                        } else if (filter_type == 3) {
+                                int ave = (recon_a(r, c, recon, stride, bytes_per_pixel) + recon_b(r, c, recon, stride)) / 2;
+                                curr_byte = curr_byte + ave;
+                        } else if (filter_type == 4) {
+                                curr_byte = curr_byte + paeth_predictor(r, c, recon, stride, bytes_per_pixel);
+                        } else {
+                                DEBUG_PRINT("Unknown filter type %d\n", filter_type);
+                        }
+
+                        //int intended_output_format = 255; //8 bits
+                        //unsigned int tmp = (unsigned int)((recon_x & 255) * intended_output_format / ((1 << bitd) - 1));
+                        //DEBUG_PRINT("idx:%d recon_x &255 %d tmp & 255 %d\n", r * stride + c, recon_x & 255, tmp & 255);
                         for (int i = 8 / bitd - 1; i >= 0; i--) {
                                 unsigned int filter_x = curr_byte >> (i * bitd);
                                 filter_x = filter_x & bitd_mask;
-                                unsigned int recon_x = 0;
-                                if (filter_type == 0) {
-                                        recon_x = filter_x;
-                                } else if (filter_type == 1) {
-                                        recon_x = filter_x + recon_a(r, c, recon, stride, bytes_per_pixel);
-                                } else if (filter_type == 2) {
-                                        recon_x = filter_x + recon_b(r, c, recon, stride);
-                                } else if (filter_type == 3) {
-                                        int ave = (recon_a(r, c, recon, stride, bytes_per_pixel) + recon_b(r, c, recon, stride)) / 2;
-                                        recon_x = filter_x + ave;
-                                } else if (filter_type == 4) {
-                                        recon_x = filter_x + paeth_predictor(r, c, recon, stride, bytes_per_pixel);
-                                } else {
-                                        DEBUG_PRINT("Unknown filter type %d\n", filter_type);
-                                }
-                                recon[r * stride + c] = recon_x & 255;
+                                recon[r * stride + c] = filter_x & 255;
                                 c++;
                         }
                 }
