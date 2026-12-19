@@ -183,12 +183,12 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
 
         int num_color_channels = *n; // number of color channels
 
-        // TODO output is fixed at 8 bits per color channel
-        // Should it be adjustable?
-        int bytes_per_pixel = num_color_channels;
+        int bits_per_pixel = num_color_channels * bitd;
+        int bytes_per_pixel = (bits_per_pixel + 7) / 8;
 
-        DEBUG_PRINT("num_color_channels: %d bitd: %d bytesperpixel: %d\n", num_color_channels, bitd, bytes_per_pixel);
+        DEBUG_PRINT("num_color_channels: %d bitd: %d bits_per_pixel: %d\n", num_color_channels, bitd, bits_per_pixel);
 
+        int decompress_stride = (width * bits_per_pixel + 7) / 8;
         int stride = width * bytes_per_pixel;
         // this is an over/underestimate when bitd != 8
         char *decompressed_bytes = malloc(sizeof(char) * (stride + 1) * height);
@@ -215,55 +215,51 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                 recon_size = sizeof(unsigned char) * height * stride;
         } else {
                 // note that the extra space is left to accomodate tRNS optional alpha channel
-                recon_size = sizeof(unsigned char) * height * (width * (bytes_per_pixel + 1));
+                recon_size = sizeof(unsigned char) * height * (stride + width);
         }
 
         // changing filter per line relies on unfiltered image data
         // TODO make this more efficient, also free it
+        DEBUG_PRINT("width: %d height: %d stride: %d\n", width, height, stride);
         unsigned char *recon_init = malloc(recon_size);
-        //int idat_iterator0 = 0;
-        //for (int r = 0; r < height; r++) {
-        //        // Leading filter byte
-        //        unsigned char filter_type = decompressed_bytes[idat_iterator0++];
-        //        int c = 0;
-        //        while (c < stride) {
-        //                unsigned int curr_byte = decompressed_bytes[idat_iterator0++];
-        //                for (int i = 8 / bitd - 1; i >= 0; i--) {
-        //                        unsigned int filter_x = curr_byte >> (i * bitd);
-        //                        filter_x = filter_x & bitd_mask;
-        //                        recon_init[r * stride + c] = filter_x & 255;
-        //                        c++;
-        //                }
-        //        }
-        //}
-        unsigned char *recon = malloc(recon_size);
-        unsigned int bitd_mask = (1 << bitd) - 1;
         int idat_iterator = 0;
         for (int r = 0; r < height; r++) {
                 // Leading filter byte
                 unsigned char filter_type = decompressed_bytes[idat_iterator++];
                 DEBUG_PRINT("filter type %d\n", filter_type);
                 int c = 0;
-                while (c < stride) {
+                while (c < decompress_stride) {
                         unsigned int curr_byte = decompressed_bytes[idat_iterator++];
                         if (filter_type == 0) {
                                 curr_byte = curr_byte;
                         } else if (filter_type == 1) {
-                                curr_byte = curr_byte + recon_a(r, c, recon, stride, bytes_per_pixel);
+                                curr_byte = curr_byte + recon_a(r, c, recon_init, decompress_stride, bytes_per_pixel);
                         } else if (filter_type == 2) {
-                                curr_byte = curr_byte + recon_b(r, c, recon, stride);
+                                curr_byte = curr_byte + recon_b(r, c, recon_init, decompress_stride);
                         } else if (filter_type == 3) {
-                                int ave = (recon_a(r, c, recon, stride, bytes_per_pixel) + recon_b(r, c, recon, stride)) / 2;
+                                int ave = (recon_a(r, c, recon_init, decompress_stride, bytes_per_pixel) + recon_b(r, c, recon_init, decompress_stride)) / 2;
                                 curr_byte = curr_byte + ave;
                         } else if (filter_type == 4) {
-                                curr_byte = curr_byte + paeth_predictor(r, c, recon, stride, bytes_per_pixel);
+                                curr_byte = curr_byte + paeth_predictor(r, c, recon_init, decompress_stride, bytes_per_pixel);
                         } else {
                                 DEBUG_PRINT("Unknown filter type %d\n", filter_type);
                         }
+                        recon_init[r * decompress_stride + c] = curr_byte & 255;
+                        c++;
 
                         //int intended_output_format = 255; //8 bits
                         //unsigned int tmp = (unsigned int)((recon_x & 255) * intended_output_format / ((1 << bitd) - 1));
-                        //DEBUG_PRINT("idx:%d recon_x &255 %d tmp & 255 %d\n", r * stride + c, recon_x & 255, tmp & 255);
+                        //DEBUG_PRINT("idx:%d recon_x &255 %d tmp & 255 %d\n", r * decompress_stride + c, recon_x & 255, tmp & 255);
+                }
+        }
+
+        unsigned char *recon = malloc(recon_size);
+        int idat_iterator0 = 0;
+        unsigned int bitd_mask = (1 << bitd) - 1;
+        for (int r = 0; r < height; r++) {
+                int c = 0;
+                while (c < stride) {
+                        unsigned int curr_byte = recon_init[idat_iterator0++];
                         for (int i = 8 / bitd - 1; i >= 0; i--) {
                                 unsigned int filter_x = curr_byte >> (i * bitd);
                                 filter_x = filter_x & bitd_mask;
@@ -272,6 +268,7 @@ int decode_png_file(char *filename, unsigned char **bytes, unsigned int* w,
                         }
                 }
         }
+        //free(recon_init);
 
         // POST PROCESSING
         // tRNS ancillary chunk
